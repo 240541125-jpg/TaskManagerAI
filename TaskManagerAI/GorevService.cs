@@ -29,7 +29,10 @@
         }
 
         public void Sil(int id) => _repo.Sil(id);
-
+        public Dictionary<string, int> DurumDagilimi() =>
+    _repo.Hepsi()
+         .GroupBy(g => g.Durum)
+         .ToDictionary(g => g.Key, g => g.Count());
         private static void Dogrula(Gorev g)
         {
             if (string.IsNullOrWhiteSpace(g.Baslik))

@@ -22,10 +22,12 @@ namespace TaskManagerAI
             btnAi.Click += async (s, e) => await AiAltGorevAsync(btnAi);
             var btnProje = new SimpleButton { Text = "Yeni Proje", Location = new Point(550, 10), Size = new Size(110, 30) };
             btnProje.Click += (s, e) => ProjeEkle();
+            var btnGrafik = new SimpleButton { Text = "Grafik", Location = new Point(670, 10), Size = new Size(90, 30) };
+            btnGrafik.Click += (s, e) => GrafikGoster();
             btnEkle.Click += (s, e) => GorevEkle();
             btnDuzenle.Click += (s, e) => GorevDuzenle();
             btnSil.Click += (s, e) => GorevSil();
-            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil, btnAi, btnProje });
+            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil, btnAi, btnProje, btnGrafik });
 
             _grid.MainView = _view;
             _grid.ViewCollection.Add(_view);
@@ -99,6 +101,18 @@ namespace TaskManagerAI
             catch (Exception ex)
             {
                 XtraMessageBox.Show(ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+        private void GrafikGoster()
+        {
+            try
+            {
+                new GrafikForm(_servis.DurumDagilimi()).ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("Grafik açılamadı: " + ex.Message, "Hata",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
         private async Task AiAltGorevAsync(SimpleButton btn)
