@@ -20,10 +20,12 @@ namespace TaskManagerAI
             var btnSil = new SimpleButton { Text = "Sil", Location = new Point(250, 10), Size = new Size(110, 30) };
             var btnAi = new SimpleButton { Text = "AI ile Alt Görev Üret", Location = new Point(370, 10), Size = new Size(170, 30) };
             btnAi.Click += async (s, e) => await AiAltGorevAsync(btnAi);
+            var btnProje = new SimpleButton { Text = "Yeni Proje", Location = new Point(550, 10), Size = new Size(110, 30) };
+            btnProje.Click += (s, e) => ProjeEkle();
             btnEkle.Click += (s, e) => GorevEkle();
             btnDuzenle.Click += (s, e) => GorevDuzenle();
             btnSil.Click += (s, e) => GorevSil();
-            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil, btnAi });
+            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil, btnAi, btnProje });
 
             _grid.MainView = _view;
             _grid.ViewCollection.Add(_view);
@@ -84,6 +86,20 @@ namespace TaskManagerAI
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try { _servis.Sil(secili.Id); Yukle(); }
             catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+        private void ProjeEkle()
+        {
+            var form = new ProjeForm();
+            if (form.ShowDialog() != DialogResult.OK) return;
+            try
+            {
+                new ProjeService().Ekle(form.Proje);
+                XtraMessageBox.Show($"'{form.Proje.Ad}' projesi eklendi.", "Tamam");
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show(ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
         private async Task AiAltGorevAsync(SimpleButton btn)
         {
