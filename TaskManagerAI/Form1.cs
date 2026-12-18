@@ -18,10 +18,12 @@ namespace TaskManagerAI
             var btnEkle = new SimpleButton { Text = "Yeni Görev", Location = new Point(10, 10), Size = new Size(110, 30) };
             var btnDuzenle = new SimpleButton { Text = "Düzenle", Location = new Point(130, 10), Size = new Size(110, 30) };
             var btnSil = new SimpleButton { Text = "Sil", Location = new Point(250, 10), Size = new Size(110, 30) };
+            var btnAi = new SimpleButton { Text = "AI ile Alt Görev Üret", Location = new Point(370, 10), Size = new Size(170, 30) };
+            btnAi.Click += async (s, e) => await AiAltGorevAsync(btnAi);
             btnEkle.Click += (s, e) => GorevEkle();
             btnDuzenle.Click += (s, e) => GorevDuzenle();
             btnSil.Click += (s, e) => GorevSil();
-            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil });
+            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil, btnAi });
 
             _grid.MainView = _view;
             _grid.ViewCollection.Add(_view);
@@ -82,6 +84,31 @@ namespace TaskManagerAI
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try { _servis.Sil(secili.Id); Yukle(); }
             catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+        private async Task AiAltGorevAsync(SimpleButton btn)
+        {
+            var secili = Secili();
+            if (secili == null) { XtraMessageBox.Show("Önce alt görevlere bölünecek bir görev seçin."); return; }
+
+            btn.Enabled = false;
+            var eskiMetin = btn.Text;
+            btn.Text = "Üretiliyor...";
+            try
+            {
+                int adet = await _servis.AltGorevleriUretVeEkleAsync(secili, new GeminiAiService());
+                Yukle();
+                XtraMessageBox.Show($"{adet} alt görev yapay zeka ile eklendi.", "Tamam");
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("Yapay zeka isteği başarısız: " + ex.Message, "Hata",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                btn.Text = eskiMetin;
+                btn.Enabled = true;
+            }
         }
     }
 }

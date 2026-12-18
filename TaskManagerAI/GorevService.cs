@@ -38,6 +38,25 @@
                 throw new ArgumentException("Bir proje seçmelisiniz.");
         }
 
+        public async Task<int> AltGorevleriUretVeEkleAsync(Gorev anaGorev, IAiService ai)
+        {
+            var basliklar = await ai.AltGorevUretAsync(anaGorev.Baslik, anaGorev.Aciklama);
+            foreach (var b in basliklar)
+            {
+                _repo.Ekle(new Gorev
+                {
+                    Baslik = b,
+                    Aciklama = $"'{anaGorev.Baslik}' görevinin alt görevi (yapay zeka önerisi)",
+                    Oncelik = anaGorev.Oncelik,
+                    Durum = "Yapılacak",
+                    SonTarih = anaGorev.SonTarih,
+                    ProjeId = anaGorev.ProjeId,
+                    KullaniciId = anaGorev.KullaniciId
+                });
+            }
+            return basliklar.Count;
+        }
+
         private void OrnekVeriEkle()
         {
             if (_db.Projeler.Any()) return;
