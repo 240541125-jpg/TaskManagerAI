@@ -13,6 +13,30 @@
         }
 
         public List<Gorev> Listele() => _repo.Hepsi();
+        public List<Proje> Projeler() => _db.Projeler.ToList();
+        public List<Kullanici> Kullanicilar() => _db.Kullanicilar.ToList();
+
+        public void Ekle(Gorev gorev)
+        {
+            Dogrula(gorev);
+            _repo.Ekle(gorev);
+        }
+
+        public void Guncelle(Gorev gorev)
+        {
+            Dogrula(gorev);
+            _repo.Guncelle(gorev);
+        }
+
+        public void Sil(int id) => _repo.Sil(id);
+
+        private static void Dogrula(Gorev g)
+        {
+            if (string.IsNullOrWhiteSpace(g.Baslik))
+                throw new ArgumentException("Görev başlığı boş olamaz.");
+            if (g.ProjeId <= 0)
+                throw new ArgumentException("Bir proje seçmelisiniz.");
+        }
 
         private void OrnekVeriEkle()
         {

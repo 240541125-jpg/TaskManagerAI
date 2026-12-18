@@ -1,31 +1,87 @@
 ﻿using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 
 namespace TaskManagerAI
 {
     public partial class Form1 : XtraForm
     {
         private readonly GridControl _grid = new() { Dock = DockStyle.Fill };
+        private readonly GridView _view = new();
+        private readonly GorevService _servis = new();
 
         public Form1()
         {
             InitializeComponent();
+
+            var panel = new PanelControl { Dock = DockStyle.Top, Height = 50 };
+            var btnEkle = new SimpleButton { Text = "Yeni Görev", Location = new Point(10, 10), Size = new Size(110, 30) };
+            var btnDuzenle = new SimpleButton { Text = "Düzenle", Location = new Point(130, 10), Size = new Size(110, 30) };
+            var btnSil = new SimpleButton { Text = "Sil", Location = new Point(250, 10), Size = new Size(110, 30) };
+            btnEkle.Click += (s, e) => GorevEkle();
+            btnDuzenle.Click += (s, e) => GorevDuzenle();
+            btnSil.Click += (s, e) => GorevSil();
+            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil });
+
+            _grid.MainView = _view;
+            _grid.ViewCollection.Add(_view);
             Controls.Add(_grid);
-            GorevleriYukle();
+            Controls.Add(panel);
+            _grid.BringToFront();
+
+            Yukle();
         }
 
-        private void GorevleriYukle()
+        private GridView Gorunum => _view;
+
+
+        private void Yukle()
         {
             try
             {
-                var servis = new GorevService();
-                _grid.DataSource = servis.Listele();
+                _grid.DataSource = _servis.Listele();
+                Gorunum.PopulateColumns();
+                foreach (var ad in new[] { "Id", "ProjeId", "KullaniciId", "OlusturmaTarihi" })
+                    if (Gorunum.Columns[ad] != null) Gorunum.Columns[ad].Visible = false;
+                Gorunum.OptionsBehavior.Editable = false;
+                Gorunum.OptionsView.ColumnAutoWidth = true;
+                Gorunum.BestFitColumns();
             }
             catch (Exception ex)
             {
                 XtraMessageBox.Show("Veriler yüklenemedi: " + ex.Message, "Hata",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private Gorev? Secili() => Gorunum.GetFocusedRow() as Gorev;
+
+        private void GorevEkle()
+        {
+            var form = new GorevForm(new Gorev(), _servis.Projeler(), _servis.Kullanicilar());
+            if (form.ShowDialog() != DialogResult.OK) return;
+            try { _servis.Ekle(form.Gorev); Yukle(); }
+            catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+
+        private void GorevDuzenle()
+        {
+            var secili = Secili();
+            if (secili == null) { XtraMessageBox.Show("Önce bir görev seçin."); return; }
+            var form = new GorevForm(secili, _servis.Projeler(), _servis.Kullanicilar());
+            if (form.ShowDialog() != DialogResult.OK) return;
+            try { _servis.Guncelle(form.Gorev); Yukle(); }
+            catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }
+
+        private void GorevSil()
+        {
+            var secili = Secili();
+            if (secili == null) { XtraMessageBox.Show("Önce bir görev seçin."); return; }
+            if (XtraMessageBox.Show($"'{secili.Baslik}' silinsin mi?", "Onay",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try { _servis.Sil(secili.Id); Yukle(); }
+            catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
     }
 }
