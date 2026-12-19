@@ -3,6 +3,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Base;
+using System.Diagnostics;
 
 namespace TaskManagerAI
 {
@@ -44,6 +45,7 @@ namespace TaskManagerAI
             akis.Controls.Add(Buton("Yeni Proje", (s, e) => ProjeEkle()));
             akis.Controls.Add(Buton("Grafik", (s, e) => GrafikGoster()));
             panel.Controls.Add(akis);
+            akis.Controls.Add(Buton("PDF Aktar", (s, e) => PdfAktar()));
 
             // Grid
             _grid.MainView = _view;
@@ -221,6 +223,21 @@ namespace TaskManagerAI
             {
                 btn.Text = eskiMetin;
                 btn.Enabled = true;
+            }
+        }
+        private void PdfAktar()
+        {
+            using var dlg = new SaveFileDialog { Filter = "PDF|*.pdf", FileName = "GorevRaporu.pdf" };
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+            try
+            {
+                _grid.ExportToPdf(dlg.FileName);
+                Process.Start(new ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("PDF oluşturulamadı: " + ex.Message, "Hata",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }
