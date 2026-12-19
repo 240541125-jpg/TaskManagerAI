@@ -1,6 +1,8 @@
-﻿using DevExpress.XtraEditors;
+﻿using DevExpress.LookAndFeel;
+using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraGrid.Views.Base;
 
 namespace TaskManagerAI
 {
@@ -12,25 +14,45 @@ namespace TaskManagerAI
 
         public Form1()
         {
+            // Koyu tema
+            UserLookAndFeel.Default.SetSkinStyle(SkinStyle.Office2019Black);
+            WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 10.5f);
+
             InitializeComponent();
 
-            var panel = new PanelControl { Dock = DockStyle.Top, Height = 50 };
-            var btnEkle = new SimpleButton { Text = "Yeni Görev", Location = new Point(10, 10), Size = new Size(110, 30) };
-            var btnDuzenle = new SimpleButton { Text = "Düzenle", Location = new Point(130, 10), Size = new Size(110, 30) };
-            var btnSil = new SimpleButton { Text = "Sil", Location = new Point(250, 10), Size = new Size(110, 30) };
-            var btnAi = new SimpleButton { Text = "AI ile Alt Görev Üret", Location = new Point(370, 10), Size = new Size(170, 30) };
-            btnAi.Click += async (s, e) => await AiAltGorevAsync(btnAi);
-            var btnProje = new SimpleButton { Text = "Yeni Proje", Location = new Point(550, 10), Size = new Size(110, 30) };
-            btnProje.Click += (s, e) => ProjeEkle();
-            var btnGrafik = new SimpleButton { Text = "Grafik", Location = new Point(670, 10), Size = new Size(90, 30) };
-            btnGrafik.Click += (s, e) => GrafikGoster();
-            btnEkle.Click += (s, e) => GorevEkle();
-            btnDuzenle.Click += (s, e) => GorevDuzenle();
-            btnSil.Click += (s, e) => GorevSil();
-            panel.Controls.AddRange(new Control[] { btnEkle, btnDuzenle, btnSil, btnAi, btnProje, btnGrafik });
+            Text = "Yapay Zeka Destekli Proje ve Görev Takip Sistemi";
+            Size = new Size(1150, 650);
+            StartPosition = FormStartPosition.CenterScreen;
 
+            // Üst buton paneli
+            var panel = new PanelControl { Dock = DockStyle.Top, Height = 60 };
+            var akis = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Padding = new Padding(10, 10, 10, 5),
+                WrapContents = false
+            };
+
+            akis.Controls.Add(Buton("Yeni Görev", (s, e) => GorevEkle()));
+            akis.Controls.Add(Buton("Düzenle", (s, e) => GorevDuzenle()));
+            akis.Controls.Add(Buton("Sil", (s, e) => GorevSil()));
+            akis.Controls.Add(Ayirac());
+            var btnAi = Buton("AI ile Alt Görev Üret", null, 190);
+            btnAi.Click += async (s, e) => await AiAltGorevAsync(btnAi);
+            akis.Controls.Add(btnAi);
+            akis.Controls.Add(Ayirac());
+            akis.Controls.Add(Buton("Yeni Proje", (s, e) => ProjeEkle()));
+            akis.Controls.Add(Buton("Grafik", (s, e) => GrafikGoster()));
+            panel.Controls.Add(akis);
+
+            // Grid
             _grid.MainView = _view;
             _grid.ViewCollection.Add(_view);
+            _view.Appearance.HeaderPanel.Font = new Font("Segoe UI Semibold", 11f);
+            _view.Appearance.HeaderPanel.ForeColor = Color.FromArgb(255, 193, 7);
+            _view.Appearance.Row.Font = new Font("Segoe UI", 11f);
+            _view.RowCellStyle += HucreRengi;
+
             Controls.Add(_grid);
             Controls.Add(panel);
             _grid.BringToFront();
@@ -38,8 +60,70 @@ namespace TaskManagerAI
             Yukle();
         }
 
+        private static SimpleButton Buton(string metin, EventHandler? tiklama, int genislik = 120)
+        {
+            var b = new SimpleButton
+            {
+                Text = metin,
+                Size = new Size(genislik, 36),
+                Margin = new Padding(0, 0, 8, 0),
+                Font = new Font("Bahnschrift", 10f)
+            };
+            if (tiklama != null) b.Click += tiklama;
+            return b;
+        }
+
+        private static Control Ayirac() => new Panel { Size = new Size(12, 36), Margin = new Padding(0) };
+
         private GridView Gorunum => _view;
 
+        // Tamamlandı = yeşil, Yapılacak = kırmızı
+        // Sadece Durum sütunundaki yazı renklenir
+        private void HucreRengi(object? sender, RowCellStyleEventArgs e)
+        {
+            if (e.Column.FieldName != "Durum") return;
+            if (_view.GetRow(e.RowHandle) is not Gorev g) return;
+
+            if (g.Durum == "Tamamlandı")
+            {
+                e.Appearance.ForeColor = Color.FromArgb(76, 217, 100);
+                e.Appearance.Font = new Font(e.Appearance.Font, FontStyle.Bold);
+            }
+            else if (g.Durum == "Yapılacak")
+            {
+                e.Appearance.ForeColor = Color.FromArgb(255, 82, 82);
+                e.Appearance.Font = new Font(e.Appearance.Font, FontStyle.Bold);
+            }
+        }
+
+        private void Bicimlendir()
+        {
+            foreach (var ad in new[] { "Id", "ProjeId", "KullaniciId", "OlusturmaTarihi" })
+                if (Gorunum.Columns[ad] != null) Gorunum.Columns[ad].Visible = false;
+
+            void Baslik(string alan, string baslik, int sira)
+            {
+                var c = Gorunum.Columns[alan];
+                if (c == null) return;
+                c.Caption = baslik;
+                c.VisibleIndex = sira;
+            }
+
+            Baslik("Baslik", "Başlık", 0);
+            Baslik("Aciklama", "Açıklama", 1);
+            Baslik("Oncelik", "Öncelik", 2);
+            Baslik("Durum", "Durum", 3);
+            Baslik("SonTarih", "Son Tarih", 4);
+            Baslik("Proje", "Proje", 5);
+            Baslik("Kullanici", "Atanan Kişi", 6);
+
+            Gorunum.OptionsBehavior.Editable = false;
+            Gorunum.OptionsView.ColumnAutoWidth = true;
+            Gorunum.OptionsView.ShowGroupPanel = false;
+            Gorunum.RowHeight = 30;
+            if (Gorunum.Columns["Baslik"] != null) Gorunum.Columns["Baslik"].Width = 250;
+            if (Gorunum.Columns["Aciklama"] != null) Gorunum.Columns["Aciklama"].Width = 280;
+        }
 
         private void Yukle()
         {
@@ -47,11 +131,7 @@ namespace TaskManagerAI
             {
                 _grid.DataSource = _servis.Listele();
                 Gorunum.PopulateColumns();
-                foreach (var ad in new[] { "Id", "ProjeId", "KullaniciId", "OlusturmaTarihi" })
-                    if (Gorunum.Columns[ad] != null) Gorunum.Columns[ad].Visible = false;
-                Gorunum.OptionsBehavior.Editable = false;
-                Gorunum.OptionsView.ColumnAutoWidth = true;
-                Gorunum.BestFitColumns();
+                Bicimlendir();
             }
             catch (Exception ex)
             {
@@ -89,6 +169,7 @@ namespace TaskManagerAI
             try { _servis.Sil(secili.Id); Yukle(); }
             catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
+
         private void ProjeEkle()
         {
             var form = new ProjeForm();
@@ -103,6 +184,7 @@ namespace TaskManagerAI
                 XtraMessageBox.Show(ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
+
         private void GrafikGoster()
         {
             try
@@ -115,6 +197,7 @@ namespace TaskManagerAI
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+
         private async Task AiAltGorevAsync(SimpleButton btn)
         {
             var secili = Secili();
