@@ -38,6 +38,8 @@ namespace TaskManagerAI
             lkKullanici.Properties.ValueMember = "Id";
             lkKullanici.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("AdSoyad"));
             lkKullanici.Properties.ShowHeader = false;
+            lkKullanici.Properties.NullText = "";
+            lkProje.Properties.NullText = "";
 
             int y = 15;
             Ekle("Başlık", txtBaslik, ref y, 24);

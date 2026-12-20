@@ -7,7 +7,7 @@ namespace TaskManagerAI
     public class GeminiAiService : IAiService
     {
         private const string Model = "gemini-3.8-flash";
-        private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
+        private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(120) };
 
         public async Task<List<string>> AltGorevUretAsync(string baslik, string aciklama)
         {
@@ -37,7 +37,15 @@ namespace TaskManagerAI
                 };
                 istek.Headers.Add("x-goog-api-key", anahtar);
 
-                yanit = await _http.SendAsync(istek);
+                try
+                {
+                    yanit = await _http.SendAsync(istek);
+                }
+                catch (TaskCanceledException) when (deneme < 4)
+                {
+                    await Task.Delay(2000 * deneme);
+                    continue;
+                }
                 metin = await yanit.Content.ReadAsStringAsync();
 
                 int kod = (int)yanit.StatusCode;
