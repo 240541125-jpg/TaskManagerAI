@@ -25,5 +25,6 @@
 
         public int? KullaniciId { get; set; }
         public Kullanici? Kullanici { get; set; }
+        public int? UstGorevId { get; set; }
     }
 }

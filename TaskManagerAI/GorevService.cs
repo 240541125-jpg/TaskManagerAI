@@ -27,8 +27,13 @@
             Dogrula(gorev);
             _repo.Guncelle(gorev);
         }
+        public void Sil(int id)
+        {
+            var altlar = _db.Gorevler.Where(g => g.UstGorevId == id).Select(g => g.Id).ToList();
+            foreach (var a in altlar) Sil(a);
+            _repo.Sil(id);
+        }
 
-        public void Sil(int id) => _repo.Sil(id);
         public Dictionary<string, int> DurumDagilimi() =>
     _repo.Hepsi()
          .GroupBy(g => g.Durum)
@@ -49,6 +54,7 @@
                 _repo.Ekle(new Gorev
                 {
                     Baslik = b,
+                    UstGorevId = anaGorev.Id,
                     Aciklama = $"'{anaGorev.Baslik}' görevinin alt görevi (yapay zeka önerisi)",
                     Oncelik = anaGorev.Oncelik,
                     Durum = "Yapılacak",

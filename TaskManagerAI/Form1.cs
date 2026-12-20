@@ -1,31 +1,26 @@
-﻿using DevExpress.LookAndFeel;
+﻿using System.Diagnostics;
+using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
-using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Views.Grid;
-using DevExpress.XtraGrid.Views.Base;
-using System.Diagnostics;
+using DevExpress.XtraTreeList;
 
 namespace TaskManagerAI
 {
     public partial class Form1 : XtraForm
     {
-        private readonly GridControl _grid = new() { Dock = DockStyle.Fill };
-        private readonly GridView _view = new();
+        private readonly TreeList _tree = new() { Dock = DockStyle.Fill };
         private readonly GorevService _servis = new();
 
         public Form1()
         {
-            // Koyu tema
             UserLookAndFeel.Default.SetSkinStyle(SkinStyle.Office2019Black);
             WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 10.5f);
 
             InitializeComponent();
 
             Text = "Yapay Zeka Destekli Proje ve Görev Takip Sistemi";
-            Size = new Size(1150, 650);
+            Size = new Size(1200, 650);
             StartPosition = FormStartPosition.CenterScreen;
 
-            // Üst buton paneli
             var panel = new PanelControl { Dock = DockStyle.Top, Height = 60 };
             var akis = new FlowLayoutPanel
             {
@@ -44,20 +39,19 @@ namespace TaskManagerAI
             akis.Controls.Add(Ayirac());
             akis.Controls.Add(Buton("Yeni Proje", (s, e) => ProjeEkle()));
             akis.Controls.Add(Buton("Grafik", (s, e) => GrafikGoster()));
-            panel.Controls.Add(akis);
             akis.Controls.Add(Buton("PDF Aktar", (s, e) => PdfAktar()));
+            panel.Controls.Add(akis);
 
-            // Grid
-            _grid.MainView = _view;
-            _grid.ViewCollection.Add(_view);
-            _view.Appearance.HeaderPanel.Font = new Font("Segoe UI Semibold", 11f);
-            _view.Appearance.HeaderPanel.ForeColor = Color.FromArgb(255, 193, 7);
-            _view.Appearance.Row.Font = new Font("Segoe UI", 11f);
-            _view.RowCellStyle += HucreRengi;
+            _tree.KeyFieldName = "Id";
+            _tree.ParentFieldName = "UstGorevId";
+            _tree.NodeCellStyle += HucreRengi;
+            _tree.Appearance.HeaderPanel.Font = new Font("Segoe UI Semibold", 11f);
+            _tree.Appearance.HeaderPanel.ForeColor = Color.FromArgb(255, 193, 7);
+            _tree.Appearance.Row.Font = new Font("Segoe UI", 11f);
 
-            Controls.Add(_grid);
+            Controls.Add(_tree);
             Controls.Add(panel);
-            _grid.BringToFront();
+            _tree.BringToFront();
 
             Yukle();
         }
@@ -69,7 +63,7 @@ namespace TaskManagerAI
                 Text = metin,
                 Size = new Size(genislik, 36),
                 Margin = new Padding(0, 0, 8, 0),
-                Font = new Font("Bahnschrift", 10f)
+                Font = new Font("Segoe UI Semibold", 10f)
             };
             if (tiklama != null) b.Click += tiklama;
             return b;
@@ -77,14 +71,10 @@ namespace TaskManagerAI
 
         private static Control Ayirac() => new Panel { Size = new Size(12, 36), Margin = new Padding(0) };
 
-        private GridView Gorunum => _view;
-
-        // Tamamlandı = yeşil, Yapılacak = kırmızı
-        // Sadece Durum sütunundaki yazı renklenir
-        private void HucreRengi(object? sender, RowCellStyleEventArgs e)
+        private void HucreRengi(object? sender, DevExpress.XtraTreeList.GetCustomNodeCellStyleEventArgs e)
         {
             if (e.Column.FieldName != "Durum") return;
-            if (_view.GetRow(e.RowHandle) is not Gorev g) return;
+            if (_tree.GetDataRecordByNode(e.Node) is not Gorev g) return;
 
             if (g.Durum == "Tamamlandı")
             {
@@ -96,44 +86,48 @@ namespace TaskManagerAI
                 e.Appearance.ForeColor = Color.FromArgb(255, 82, 82);
                 e.Appearance.Font = new Font(e.Appearance.Font, FontStyle.Bold);
             }
+            else if (g.Durum == "Devam ediyor")
+            {
+                e.Appearance.ForeColor = Color.FromArgb(255, 193, 7);
+                e.Appearance.Font = new Font(e.Appearance.Font, FontStyle.Bold);
+            }
         }
 
         private void Bicimlendir()
         {
-            foreach (var ad in new[] { "Id", "ProjeId", "KullaniciId", "OlusturmaTarihi" })
-                if (Gorunum.Columns[ad] != null) Gorunum.Columns[ad].Visible = false;
+            foreach (var ad in new[] { "Id", "ProjeId", "KullaniciId", "UstGorevId", "OlusturmaTarihi" })
+                if (_tree.Columns[ad] != null) _tree.Columns[ad].Visible = false;
 
-            void Baslik(string alan, string baslik, int sira)
+            void Baslik(string alan, string baslik, int sira, int genislik)
             {
-                var c = Gorunum.Columns[alan];
+                var c = _tree.Columns[alan];
                 if (c == null) return;
                 c.Caption = baslik;
                 c.VisibleIndex = sira;
+                c.Width = genislik;
             }
 
-            Baslik("Baslik", "Başlık", 0);
-            Baslik("Aciklama", "Açıklama", 1);
-            Baslik("Oncelik", "Öncelik", 2);
-            Baslik("Durum", "Durum", 3);
-            Baslik("SonTarih", "Son Tarih", 4);
-            Baslik("Proje", "Proje", 5);
-            Baslik("Kullanici", "Atanan Kişi", 6);
+            Baslik("Baslik", "Başlık", 0, 330);
+            Baslik("Aciklama", "Açıklama", 1, 200);
+            Baslik("Oncelik", "Öncelik", 2, 90);
+            Baslik("Durum", "Durum", 3, 120);
+            Baslik("SonTarih", "Son Tarih", 4, 110);
+            Baslik("Proje", "Proje", 5, 130);
+            Baslik("Kullanici", "Atanan Kişi", 6, 130);
 
-            Gorunum.OptionsBehavior.Editable = false;
-            Gorunum.OptionsView.ColumnAutoWidth = true;
-            Gorunum.OptionsView.ShowGroupPanel = false;
-            Gorunum.RowHeight = 30;
-            if (Gorunum.Columns["Baslik"] != null) Gorunum.Columns["Baslik"].Width = 250;
-            if (Gorunum.Columns["Aciklama"] != null) Gorunum.Columns["Aciklama"].Width = 280;
+            _tree.OptionsBehavior.Editable = false;
+            _tree.OptionsView.ShowIndicator = false;
+            _tree.RowHeight = 30;
         }
 
         private void Yukle()
         {
             try
             {
-                _grid.DataSource = _servis.Listele();
-                Gorunum.PopulateColumns();
+                _tree.DataSource = _servis.Listele();
+                _tree.PopulateColumns();
                 Bicimlendir();
+                _tree.ExpandAll();
             }
             catch (Exception ex)
             {
@@ -142,7 +136,8 @@ namespace TaskManagerAI
             }
         }
 
-        private Gorev? Secili() => Gorunum.GetFocusedRow() as Gorev;
+        private Gorev? Secili() =>
+            _tree.FocusedNode == null ? null : _tree.GetDataRecordByNode(_tree.FocusedNode) as Gorev;
 
         private void GorevEkle()
         {
@@ -166,7 +161,7 @@ namespace TaskManagerAI
         {
             var secili = Secili();
             if (secili == null) { XtraMessageBox.Show("Önce bir görev seçin."); return; }
-            if (XtraMessageBox.Show($"'{secili.Baslik}' silinsin mi?", "Onay",
+            if (XtraMessageBox.Show($"'{secili.Baslik}' ve alt görevleri silinsin mi?", "Onay",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try { _servis.Sil(secili.Id); Yukle(); }
             catch (Exception ex) { XtraMessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -189,13 +184,26 @@ namespace TaskManagerAI
 
         private void GrafikGoster()
         {
-            try
-            {
-                new GrafikForm(_servis.DurumDagilimi()).ShowDialog();
-            }
+            try { new GrafikForm(_servis.DurumDagilimi()).ShowDialog(); }
             catch (Exception ex)
             {
                 XtraMessageBox.Show("Grafik açılamadı: " + ex.Message, "Hata",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void PdfAktar()
+        {
+            using var dlg = new SaveFileDialog { Filter = "PDF|*.pdf", FileName = "GorevRaporu.pdf" };
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+            try
+            {
+                _tree.ExportToPdf(dlg.FileName);
+                Process.Start(new ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                XtraMessageBox.Show("PDF oluşturulamadı: " + ex.Message, "Hata",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -223,21 +231,6 @@ namespace TaskManagerAI
             {
                 btn.Text = eskiMetin;
                 btn.Enabled = true;
-            }
-        }
-        private void PdfAktar()
-        {
-            using var dlg = new SaveFileDialog { Filter = "PDF|*.pdf", FileName = "GorevRaporu.pdf" };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-            try
-            {
-                _grid.ExportToPdf(dlg.FileName);
-                Process.Start(new ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                XtraMessageBox.Show("PDF oluşturulamadı: " + ex.Message, "Hata",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }
