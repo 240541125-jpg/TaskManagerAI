@@ -6,8 +6,19 @@ namespace TaskManagerAI
 {
     public class GeminiAiService : IAiService
     {
-        private const string Model = "gemini-3.8-flash";
+        private static readonly string[] GeminiModelleri =
+        [
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite"
+        ];
+
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(120) };
+        private readonly string _ollamaUrl;
+
+        public GeminiAiService(string ollamaUrl = "http://localhost:11434")
+        {
+            _ollamaUrl = ollamaUrl.TrimEnd('/');
+        }
 
         public async Task<List<string>> AltGorevUretAsync(string baslik, string aciklama)
         {
@@ -26,44 +37,99 @@ namespace TaskManagerAI
                 contents = new[] { new { parts = new[] { new { text = istem } } } }
             });
 
-            var url = $"https://generativelanguage.googleapis.com/v1beta/models/{Model}:generateContent";
-            HttpResponseMessage yanit = null!;
-            string metin = "";
-            for (int deneme = 1; deneme <= 4; deneme++)
+            string? sonHata = null;
+
+            foreach (var model in GeminiModelleri)
             {
-                using var istek = new HttpRequestMessage(HttpMethod.Post, url)
-                {
-                    Content = new StringContent(govde, Encoding.UTF8, "application/json")
-                };
-                istek.Headers.Add("x-goog-api-key", anahtar);
+                var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
 
-                try
+                for (int deneme = 1; deneme <= 4; deneme++)
                 {
-                    yanit = await _http.SendAsync(istek);
-                }
-                catch (TaskCanceledException) when (deneme < 4)
-                {
-                    await Task.Delay(2000 * deneme);
-                    continue;
-                }
-                metin = await yanit.Content.ReadAsStringAsync();
+                    try
+                    {
+                        using var istek = new HttpRequestMessage(HttpMethod.Post, url)
+                        {
+                            Content = new StringContent(govde, Encoding.UTF8, "application/json")
+                        };
+                        istek.Headers.Add("x-goog-api-key", anahtar);
 
-                int kod = (int)yanit.StatusCode;
-                if (yanit.IsSuccessStatusCode || (kod != 503 && kod != 429)) break;
-                await Task.Delay(2000 * deneme); // 2, 4, 6 saniye bekle
+                        using var yanit = await _http.SendAsync(istek);
+                        var metin = await yanit.Content.ReadAsStringAsync();
+
+                        if (yanit.IsSuccessStatusCode)
+                            return SatirlaraAyir(GeminiMetniniOku(metin));
+
+                        int kod = (int)yanit.StatusCode;
+                        sonHata = $"({kod}) {metin}";
+
+                        // 503/429/502/504 ise aynı modelde tekrar dene, değilse sonraki modele geç
+                        if (kod is not (503 or 429 or 502 or 504))
+                            break;
+                    }
+                    catch (TaskCanceledException ex)
+                    {
+                        sonHata = $"Zaman aşımı: {ex.Message}";
+                    }
+                    catch (HttpRequestException ex)
+                    {
+                        sonHata = $"Ağ hatası: {ex.Message}";
+                    }
+
+                    if (deneme < 4)
+                    {
+                        int jitter = Random.Shared.Next(300, 900);
+                        await Task.Delay(2000 * deneme + jitter);
+                    }
+                }
             }
 
-            if (!yanit.IsSuccessStatusCode)
-                throw new HttpRequestException($"Yapay zeka servisi hata döndürdü ({(int)yanit.StatusCode}): {metin}");
+            // Gemini tüm denemelerde düşerse yerel Ollama yedeğine geç
+            try
+            {
+                var ollamaMetin = await OllamaCagirAsync("gemma2:2b", istem);
+                var liste = SatirlaraAyir(ollamaMetin);
+                if (liste.Count > 0)
+                    return liste;
+            }
+            catch (Exception ex)
+            {
+                sonHata = $"{sonHata} | Ollama fallback hatası: {ex.Message}";
+            }
 
-            using var doc = JsonDocument.Parse(metin);
-            var cevap = doc.RootElement
+            throw new HttpRequestException($"Yapay zeka servisi hata döndürdü: {sonHata}");
+        }
+
+        private static string GeminiMetniniOku(string json)
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement
                 .GetProperty("candidates")[0]
                 .GetProperty("content")
                 .GetProperty("parts")[0]
                 .GetProperty("text")
                 .GetString() ?? "";
+        }
 
+        private async Task<string> OllamaCagirAsync(string model, string istem)
+        {
+            var govde = JsonSerializer.Serialize(new { model, prompt = istem, stream = false });
+            using var istek = new HttpRequestMessage(HttpMethod.Post, $"{_ollamaUrl}/api/generate")
+            {
+                Content = new StringContent(govde, Encoding.UTF8, "application/json")
+            };
+
+            using var yanit = await _http.SendAsync(istek);
+            yanit.EnsureSuccessStatusCode();
+
+            var metin = await yanit.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(metin);
+            return doc.RootElement.TryGetProperty("response", out var r)
+                ? r.GetString() ?? ""
+                : "";
+        }
+
+        private static List<string> SatirlaraAyir(string cevap)
+        {
             return cevap
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(s => s.TrimStart('-', '*', '•', ' ', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ')'))
