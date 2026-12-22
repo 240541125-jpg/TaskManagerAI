@@ -1,6 +1,7 @@
 ﻿using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace TaskManagerAI
 {
@@ -8,8 +9,8 @@ namespace TaskManagerAI
     {
         private static readonly string[] GeminiModelleri =
         [
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite"
+            "gemini-3.8-flash",
+            "gemini-2.5-flash"
         ];
 
         private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(120) };
@@ -43,7 +44,7 @@ namespace TaskManagerAI
             {
                 var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
 
-                for (int deneme = 1; deneme <= 4; deneme++)
+                for (int deneme = 1; deneme <= 3; deneme++)
                 {
                     try
                     {
@@ -53,8 +54,9 @@ namespace TaskManagerAI
                         };
                         istek.Headers.Add("x-goog-api-key", anahtar);
 
-                        using var yanit = await _http.SendAsync(istek);
-                        var metin = await yanit.Content.ReadAsStringAsync();
+                        using var zaman = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                        using var yanit = await _http.SendAsync(istek, zaman.Token);
+                        var metin = await yanit.Content.ReadAsStringAsync(zaman.Token);
 
                         if (yanit.IsSuccessStatusCode)
                             return SatirlaraAyir(GeminiMetniniOku(metin));
@@ -75,10 +77,10 @@ namespace TaskManagerAI
                         sonHata = $"Ağ hatası: {ex.Message}";
                     }
 
-                    if (deneme < 4)
+                    if (deneme < 3)
                     {
                         int jitter = Random.Shared.Next(300, 900);
-                        await Task.Delay(2000 * deneme + jitter);
+                        await Task.Delay(1500 * deneme + jitter);
                     }
                 }
             }
@@ -132,8 +134,10 @@ namespace TaskManagerAI
         {
             return cevap
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(s => s.TrimStart('-', '*', '•', ' ', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ')'))
-                .Where(s => s.Length > 0)
+                .Select(s => Regex.Replace(s, @"^[\s#\-\*\u2022\d\.\)\(:]+", ""))
+                .Select(s => s.Replace("**", "").Replace("`", "").Trim())
+                .Where(s => s.Length > 3 && !s.EndsWith(":"))
+                .Take(8)
                 .ToList();
         }
     }
