@@ -27,3 +27,8 @@ Yapay zeka destekli proje ve görev takip sistemi. Nesne Tabanlı Programlama de
 4. F5 ile çalıştır. Veritabanı (`taskmanager.db`) ilk açılışta otomatik oluşur.
 
 > API anahtarı repoda tutulmaz, yalnızca ortam değişkeninden okunur.
+
+
+## Uygulama Görüntüsü 
+<img width="1280" height="720" alt="Ekran görüntüsü 2026-12-22 122601" src="https://github.com/user-attachments/assets/535b5109-6885-409d-a5f4-139776791cfc" />
+
